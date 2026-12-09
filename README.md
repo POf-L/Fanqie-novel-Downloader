@@ -1,108 +1,100 @@
 <div align="center">
 
-<img src="docs/images/logo.png" width="104" alt="番茄小说下载器图标">
+<img src="docs/images/logo.png" width="76" alt="番茄小说下载器图标">
 
 # 番茄小说下载器
 
-**面向小说阅读的跨平台客户端：搜索、下载、离线阅读，也支持漫画与短剧。**
+搜索番茄小说，在线阅读，或导出为 TXT / EPUB 离线看。也支持漫画、短剧和听书。
 
-Windows · macOS · Linux · Android · iOS
-
-[![最新版本](https://img.shields.io/github/v/release/POf-L/Fanqie-novel-Downloader?display_name=tag&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/POf-L/Fanqie-novel-Downloader/releases/latest)
-[![总下载量](https://img.shields.io/github/downloads/POf-L/Fanqie-novel-Downloader/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/POf-L/Fanqie-novel-Downloader/releases)
-[![Star](https://img.shields.io/github/stars/POf-L/Fanqie-novel-Downloader?label=Star&logo=github)](https://github.com/POf-L/Fanqie-novel-Downloader/stargazers)
-
-[下载最新版](https://github.com/POf-L/Fanqie-novel-Downloader/releases/latest) ·
-[界面预览](#界面预览) ·
-[安装说明](#下载安装) ·
-[反馈问题](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose) ·
-[参与贡献](CONTRIBUTING.md)
+**[下载最新版](https://github.com/POf-L/Fanqie-novel-Downloader/releases/latest)** · [按平台安装](#下载安装) · [反馈问题](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose)
 
 </div>
 
-## 项目简介
+## 下载安装
 
-番茄小说下载器是一个以小说阅读为核心的跨平台应用。它将番茄小说搜索、详情和在线阅读，与单本下载、TXT / EPUB 导出、离线阅读和本地书籍导入放在同一个客户端；也提供漫画、短剧、书架、阅读历史和听书等页面。桌面端与移动端共用一套界面，布局会随屏幕宽度调整。
+在[最新版发布页](https://github.com/POf-L/Fanqie-novel-Downloader/releases/latest)展开 **Assets**，按下表选择文件。表中列的是文件名末尾的标识；实际提供哪些安装包，以对应版本的发布页为准。
 
-小说、漫画和短剧的内容及部分功能依赖上游服务，可能受网络、账号状态、地区或平台接口变化影响；客户端不承诺上游内容始终可用。
+| 平台 | 怎么选 |
+| --- | --- |
+| **Windows** | Intel / AMD 电脑选 `windows-x64`，ARM64 电脑选 `windows-arm64`。安装版以 `-setup.exe` 结尾，便携版以 `-portable.exe` 结尾。 |
+| **macOS** | Apple 芯片选 `darwin-aarch64.dmg`，Intel 芯片选 `darwin-x64.dmg`。 |
+| **Linux** | Debian / Ubuntu 可选 `linux-amd64.deb` 或 `linux-arm64.deb`。AppImage 对应 `amd64.AppImage`（x64）和 `aarch64.AppImage`（ARM64）；首次运行可能需要 `chmod +x 文件名.AppImage`。 |
+| **Android** | 需要 Android 8.0（API 26）或更高版本。不确定架构就选 `android-universal.apk`；分架构 APK 有 `arm64-v8a`、`armeabi-v7a` 和 `x86_64`。 |
+| **iOS** | 下载 `.ipa`，用 AltStore 或 Sideloadly 等工具侧载。发布包没有 Apple 签名，不通过 App Store 安装；可用性和有效期取决于侧载方式及 Apple 规则。 |
 
-## 功能一览
+**下载后先校验**：只从本项目 [GitHub Releases](https://github.com/POf-L/Fanqie-novel-Downloader/releases) 下载。计算安装包的 SHA256，与同一版 `SHA256SUMS-unsigned.txt` 中对应文件名的值核对；不一致时不要安装。
 
-- 搜索小说并查看详情、目录和章节；在线阅读，或下载单本作品并导出 TXT / EPUB。
-- 阅读器支持翻页或滚动、简洁控件模式、字号和阅读外观调整；可导入本地 TXT / EPUB 阅读。
-- 书架、阅读进度和阅读历史；支持本地备份与恢复，以及可选的 WebDAV 备份。
-- 浏览漫画与短剧；相关在线播放、缓存、下载和账号功能依具体内容及平台而异。
-- 听书选项包括有声书、AI 音色或系统朗读；可用能力会因作品、账号和设备而异。
-- 中文、English、Русский；提供浅色、深色等界面外观选项。
-
-> **下载范围说明：**当前版本不支持一次批量下载多本（部）作品。可以在单本作品内选择多章；短剧可对同一部剧的多集操作。请避免高频请求，并遵守平台规则。
+- **Windows / macOS**：Windows 包没有 Authenticode 签名；macOS 包没有 Developer ID 签名，也未公证。遇到系统安全提示时，请先核实来源，详见[常见问题](#常见问题)。
+- **Android 升级**：只有签名相同才能覆盖安装。若遇到签名冲突，**先备份要保留的本地数据，再卸载旧版**，然后安装新版。
 
 ## 界面预览
 
 <p align="center">
-  <img src="docs/images/current-overview-desktop.webp" width="900" alt="桌面 Chromium 演示界面的六个主要页面总览">
-  <br><sub>桌面主要页面总览 · Chromium 演示视口</sub>
+  <img src="docs/images/current-overview-desktop.webp" width="900" alt="桌面六页拼图：小说搜索、作品详情、阅读器、设置、漫画和短剧">
 </p>
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="docs/images/current-settings-desktop.webp" alt="设置页：桌面宽屏布局、分类导航与设置搜索"><br><sub>设置 · 桌面宽屏</sub></td>
-<td width="50%" align="center"><img src="docs/images/current-reader-mobile.webp" width="250" alt="小说阅读页：手机窄屏下折叠的紧凑工具栏"><br><sub>阅读器 · 手机窄屏，默认紧凑工具栏</sub></td>
-</tr>
-</table>
+<details>
+<summary>展开查看：桌面设置与手机阅读界面</summary>
 
-> 以上截图对应当前正式发布 [`2026.11.20-1136`](https://github.com/POf-L/Fanqie-novel-Downloader/releases/tag/unsigned-v2026.11.20-1136-r861)（`unsigned-v2026.11.20-1136-r861`）的界面，来自 Chromium 演示构建，不是原生设备拍摄；画面中的书名、正文、搜索结果及账号状态均为演示/本地测试数据，不代表真实用户账号。桌面总览为多个页面拼图，窄屏阅读图展示本地 TXT 演示内容。
+**桌面设置** · 按分类浏览，也可以搜索设置项。
 
-## 下载安装
+<img src="docs/images/current-settings-desktop.webp" width="800" alt="桌面设置页的分类导航与搜索框">
 
-从 **[Releases 最新版](https://github.com/POf-L/Fanqie-novel-Downloader/releases/latest)** 下载与你的设备架构相符的文件。每个版本提供的资产以 Release 页面为准。
+**手机阅读** · 窄屏布局，默认使用紧凑工具栏。
 
-| 平台 | 文件类型 | 说明 |
-| --- | --- | --- |
-| Windows | `windows-x64-setup.exe` / `windows-x64-portable.exe`；ARM 设备选 `windows-arm64-*` | 安装版或便携版；未提供 Authenticode 签名，Windows 可能显示安全提示。 |
-| macOS | `darwin-aarch64.dmg` 或 `darwin-x64.dmg` | Apple Silicon 选 aarch64，Intel 选 x64；未做 Developer ID 签名和公证，首次打开需在系统“隐私与安全性”中允许。 |
-| Linux | `.deb`；x64 另有 `.AppImage` | 按架构选择；AppImage 可能需要先执行 `chmod +x 文件名.AppImage`。 |
-| Android | `android-arm64-v8a.apk`、`android-armeabi-v7a.apk`、`android-x86_64.apk` 或 `android-universal.apk` | Android 8.0 / API 26 起。更新安装须使用同一签名；若签名不同，需先卸载旧版。 |
-| iOS | `.ipa` | 当前为无 Apple 签名 IPA，需通过 AltStore、Sideloadly 等方式侧载；不是 App Store 安装包。 |
+<img src="docs/images/current-reader-mobile.webp" width="280" alt="窄屏阅读器显示本地 TXT 正文，工具栏已折叠">
 
-Windows 与 macOS 版本没有厂商/系统级代码签名。请只从本项目 GitHub Releases 下载，并可用 Release 中的 `SHA256SUMS-unsigned.txt` 等校验文件核对；不要在不了解风险时绕过系统安全提示。
+</details>
+
+以上是 Chromium 演示视口中的界面示例，非原生设备实拍。书名、正文、搜索结果及账号状态均为本地演示数据；实际界面以安装的版本为准。
+
+## 功能一览
+
+桌面与移动端共用一套界面，布局随屏幕宽度调整。
+
+| 你想做什么 | 可用功能 |
+| --- | --- |
+| 找书与下载 | 搜索小说，查看作品详情、目录和章节；在线阅读，或下载单本作品并导出 TXT / EPUB。 |
+| 调整阅读方式 | 切换翻页或滚动，使用简洁控件，调整字号和外观；也可导入本地 TXT / EPUB 阅读。 |
+| 管理书架 | 保存阅读进度与历史，支持本地备份、恢复和可选的 WebDAV 备份。 |
+| 看漫画、追短剧 | 浏览漫画和短剧；在线播放、缓存、下载与账号功能视具体内容和平台而定。 |
+| 听书 | 可选有声书、AI 音色或系统朗读，具体取决于作品、账号和设备。 |
+| 切换语言与外观 | 支持中文、English、Русский，以及浅色、深色等外观。 |
+
+**下载范围：**一次只支持一本（部）作品。单本小说可选多章，同一部短剧可选多集；不支持跨作品批量下载。请避免高频请求，遵守平台规则。
+
+小说、漫画和短剧依赖上游服务。网络、账号、地区和接口变化都可能影响内容及功能的可用性。
 
 ## 常见问题
 
 <details>
-<summary>为什么 Windows 或 macOS 会显示安全提示？</summary>
+<summary>Windows 提示“未知发布者”，或 macOS 无法验证开发者，怎么办？</summary>
 
-当前桌面发布包未使用 Windows Authenticode 签名，也未使用 Apple Developer ID 签名和公证，因此系统可能提示未知发布者或无法验证开发者。确认下载自本项目 Release 后，再自行决定是否继续；不要关闭系统的整体安全防护。
-
-</details>
-
-<details>
-<summary>Android 新版安装时提示签名冲突怎么办？</summary>
-
-Android 只允许同一签名证书的应用直接覆盖升级。如果现有安装包由不同签名构建，需先卸载再安装；卸载前请先备份需要保留的本地数据。
+发布包未做上述系统签名。确认来源并核对校验值后，再决定是否继续。macOS 首次打开时可能需要在系统“隐私与安全性”中单独允许这个应用；不要关闭系统整体安全防护。
 
 </details>
 
 <details>
-<summary>下载保存在哪里？</summary>
+<summary>下载的书存在哪里？换设备时怎么迁移？</summary>
 
-在应用设置中查看或选择保存目录。桌面与移动系统的文件权限和可访问位置不同；具体路径以你的设备和当前设置为准。
+在应用设置中查看或选择保存目录。桌面与移动系统的文件权限不同，具体路径以设备和设置为准。“备份与恢复”只能迁移该页面列出的应用数据；已下载的 TXT / EPUB 文件需要单独复制到新设备。
 
 </details>
 
 <details>
-<summary>换设备时，已下载的书也会自动过去吗？</summary>
+<summary>在哪里找应用源码？</summary>
 
-备份功能可迁移受支持的应用数据，但已下载的 TXT / EPUB 文件需单独复制到新设备。备份内容与选项以当前版本的“备份与恢复”页面为准。
+本仓库只负责公开发布与 Issue 受理、调度，不包含应用源码。源码在单独的仓库 `Fanqie-novel-Downloader-tauri`。
 
 </details>
 
-## 反馈与交流
+## 反馈与安全
 
-遇到问题或有改进建议，请到 [Issues](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose) 选择合适的模板。诊断日志始终开启；错误反馈请附诊断日志，没有日志的错误反馈不会处理，收到日志后再排查。也请提供版本号、操作系统和复现步骤，并在提交前移除账号、Cookie 等个人信息。发布记录见 [Releases](https://github.com/POf-L/Fanqie-novel-Downloader/releases)。安全问题请使用 [GitHub 私密安全报告](https://github.com/POf-L/Fanqie-novel-Downloader/security/advisories/new)，不要公开发布。
-
-欢迎查看[贡献指南](CONTRIBUTING.md)和[产品边界](CONTRIBUTING.md#产品边界)。
+- **使用问题或功能建议：**到 [Issues](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose) 选择相应模板。提建议前可先看[贡献指南](CONTRIBUTING.md)和[产品边界](CONTRIBUTING.md#产品边界)。
+- **错误反馈必须附诊断日志。**诊断日志始终开启。在“设置 → 系统 → 高级 → 诊断日志”导出 `fanqie-diagnostic-*.txt`，同时提供版本号、操作系统或设备信息、复现步骤。提交前移除账号、Cookie 等个人信息；没有日志的错误反馈不会处理。程序打不开时，见[各平台的日志位置](CONTRIBUTING.md#错误反馈必须附诊断日志)。
+- **安全漏洞：**通过 [GitHub 私密安全报告](https://github.com/POf-L/Fanqie-novel-Downloader/security/advisories/new) 提交，不要在公开 Issue 中披露细节。
+- **关注更新：**查看[版本记录](https://github.com/POf-L/Fanqie-novel-Downloader/releases)，也欢迎给项目点一个 [Star](https://github.com/POf-L/Fanqie-novel-Downloader/stargazers)。
 
 ## 免责声明
 
-本项目免费提供，供个人学习和阅读使用。请支持正版，并遵守相关平台规则及当地法律法规。请勿用于高频批量请求、传播或侵犯作者与平台权益的用途。上游服务、接口和内容可能变化；使用者应自行判断并承担使用本工具的责任。
+本项目免费提供，仅供个人学习和阅读。请支持正版，遵守相关平台规则和当地法律法规。请勿高频批量请求、传播内容或侵犯作者与平台权益。上游服务、接口及内容可能变化，使用者应自行判断并承担使用本工具的责任。
