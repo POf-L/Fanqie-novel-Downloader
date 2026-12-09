@@ -61,7 +61,7 @@
 | 听书 | 可选有声书、AI 音色或系统朗读，具体取决于作品、账号和设备。 |
 | 切换语言与外观 | 支持中文、English、Русский，以及浅色、深色等外观。 |
 
-**下载范围：**一次只支持一本（部）作品。单本小说可选多章，同一部短剧可选多集；不支持跨作品批量下载。请避免高频请求，遵守平台规则。
+**下载范围**：一次只支持一本（部）作品。单本小说可选多章，同一部短剧可选多集；不支持跨作品批量下载。请避免高频请求，遵守平台规则。
 
 小说、漫画和短剧依赖上游服务。网络、账号、地区和接口变化都可能影响内容及功能的可用性。
 
@@ -90,10 +90,10 @@
 
 ## 反馈与安全
 
-- **使用问题或功能建议：**到 [Issues](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose) 选择相应模板。提建议前可先看[贡献指南](CONTRIBUTING.md)和[产品边界](CONTRIBUTING.md#产品边界)。
-- **错误反馈必须附诊断日志。**诊断日志始终开启。在“设置 → 系统 → 高级 → 诊断日志”导出 `fanqie-diagnostic-*.txt`，同时提供版本号、操作系统或设备信息、复现步骤。提交前移除账号、Cookie 等个人信息；没有日志的错误反馈不会处理。程序打不开时，见[各平台的日志位置](CONTRIBUTING.md#错误反馈必须附诊断日志)。
-- **安全漏洞：**通过 [GitHub 私密安全报告](https://github.com/POf-L/Fanqie-novel-Downloader/security/advisories/new) 提交，不要在公开 Issue 中披露细节。
-- **关注更新：**查看[版本记录](https://github.com/POf-L/Fanqie-novel-Downloader/releases)，也欢迎给项目点一个 [Star](https://github.com/POf-L/Fanqie-novel-Downloader/stargazers)。
+- **使用问题或功能建议**：到 [Issues](https://github.com/POf-L/Fanqie-novel-Downloader/issues/new/choose) 选择相应模板。提建议前可先看[贡献指南](CONTRIBUTING.md)和[产品边界](CONTRIBUTING.md#产品边界)。
+- **错误反馈必须附诊断日志**。诊断日志始终开启。在“设置 → 系统 → 高级 → 诊断日志”导出 `fanqie-diagnostic-*.txt`，同时提供版本号、操作系统或设备信息、复现步骤。提交前移除账号、Cookie 等个人信息；没有日志的错误反馈不会处理。程序打不开时，见[各平台的日志位置](CONTRIBUTING.md#错误反馈必须附诊断日志)。
+- **安全漏洞**：通过 [GitHub 私密安全报告](https://github.com/POf-L/Fanqie-novel-Downloader/security/advisories/new) 提交，不要在公开 Issue 中披露细节。
+- **关注更新**：查看[版本记录](https://github.com/POf-L/Fanqie-novel-Downloader/releases)，也欢迎给项目点一个 [Star](https://github.com/POf-L/Fanqie-novel-Downloader/stargazers)。
 
 ## 免责声明
 
