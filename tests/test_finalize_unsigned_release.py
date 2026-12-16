@@ -216,7 +216,8 @@ class FinalizeUnsignedReleaseTest(unittest.TestCase):
         self.assertIn("未知发布者", notes)
         self.assertIn("Gatekeeper", notes)
         self.assertIn("### ❓ 常见问题", notes)
-        self.assertIn("### 💎 支持与推广", notes)
+        self.assertNotIn("### 💎 支持与推广", notes)
+        self.assertNotIn("999554.xyz", notes)
         self.assertIn("<summary>📦 构建信息</summary>", notes)
         for label in (
             "Windows",
@@ -328,10 +329,6 @@ class FinalizeUnsignedReleaseTest(unittest.TestCase):
                 "",
                 "旧链接",
                 "",
-                "### 💎 支持与推广",
-                "",
-                "旧推广",
-                "",
                 "<details>",
                 "- 正在构建版本：`2026.8.7-445`",
                 "- 计划平台：windows-x64, linux-arm64",
@@ -418,7 +415,6 @@ class FinalizeUnsignedReleaseTest(unittest.TestCase):
                 MODULE.LEGACY_DRAFT_STATUS,
                 "> 下方下载链接**暂时指向最新已发布版本**。",
                 "## 下载地址（默认：最新已发布版本）",
-                "### 💎 支持与推广",
                 "<details>",
                 "- 正在构建版本：`old`",
                 "- 计划平台：windows-x64",

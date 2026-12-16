@@ -766,7 +766,6 @@ def verify_device_guide(
         "### 📱 iOS",
         "SHA-256 完整清单",
         "### ❓ 常见问题",
-        "### 💎 支持与推广",
         "### 🔗 相关链接",
         "<summary>📦 构建信息</summary>",
     ]
@@ -1037,7 +1036,6 @@ def strip_legacy_draft(body: str) -> str:
     sentinels = (
         "下方下载链接**暂时指向最新已发布版本**",
         "## 下载地址（默认：最新已发布版本）",
-        "### 💎 支持与推广",
         "- 计划平台：",
     )
     missing = [sentinel for sentinel in sentinels if sentinel not in legacy]

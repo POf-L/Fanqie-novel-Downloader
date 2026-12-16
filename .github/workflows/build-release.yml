@@ -881,14 +881,6 @@ jobs:
               "",
               "---",
               "",
-              "### 💎 支持与推广",
-              "",
-              "如果这个项目对你有帮助，也欢迎支持一下合作服务：",
-              "",
-              "> 走邀请码注册即送 **1 美元**，不走邀请链接是没有的。麻烦各位体验一下了。",
-              "",
-              "- [注册链接（含邀请码）](https://999554.xyz/register?aff=Xf2p)",
-              "",
               "### 🔗 相关链接",
               "",
               f"- [全部 Releases](https://github.com/{repo}/releases)",
@@ -2883,7 +2875,7 @@ jobs:
               "### 🪟 Windows", "### 🍎 macOS", "### 🐧 Linux",
               "### 🤖 Android", "### 📱 iOS",
               "SHA-256 完整清单",
-              "### ❓ 常见问题", "### 💎 支持与推广",
+              "### ❓ 常见问题",
               "### 🔗 相关链接", "<summary>📦 构建信息</summary>",
           ]
           if body.count(required[0]) != 1 or body.count(required[1]) != 1:
