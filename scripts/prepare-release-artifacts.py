@@ -327,9 +327,9 @@ def platform_status_lines(
             else "未签名包没有可用的应用内更新元数据。"
         )
         lines.append(
-            "- **macOS**：本版本包明确标注为未签名、未公证的侧载包。按 Intel "
-            "或 Apple Silicon 选择架构，首次打开请在“系统设置 → 隐私与安全性”"
-            f"中确认“仍要打开”；不要全局关闭 Gatekeeper。{update_hint}"
+            "- **macOS**：本版本包明确标注为 ad-hoc 签名、未公证的侧载包。按 Intel "
+            "或 Apple Silicon 选择架构；被系统拦截时按下方常见问题处理，"
+            f"不要全局关闭 Gatekeeper。{update_hint}"
         )
     elif mac_assets:
         lines.append(
@@ -757,6 +757,11 @@ def generate_notes(
             "重启也会自动清除；删除离线正文会释放离线书库空间，但保留书架、阅读进度、"
             "阅读时长和已导出的 TXT/EPUB。详情页和书架卡片都可使用“清理本书”。",
             "- **Linux DEB 打不开**：先安装 `libwebkit2gtk-4.1`（Ubuntu/Debian）。",
+            "- **macOS 提示“Apple 无法验证是否包含恶意软件”或“已损坏，无法打开”**："
+            "这是未公证包被 Gatekeeper 拦截。把应用拖进“应用程序”后，在终端执行 "
+            "\u0060xattr -dr com.apple.quarantine \"/Applications/Fanqie Novel Downloader.app\"\u0060 "
+            "再打开；也可以先双击打开一次，再到“系统设置 → 隐私与安全性”页面最下方的"
+            "“安全性”一栏点“仍要打开”（该按钮只在刚被拦截后出现）。",
             "- **Android 安装被拦截**：系统设置中允许「安装未知来源应用」。",
             "- **iOS 如何安装**：下载无签名 IPA，用 AltStore / Sideloadly / TrollStore 等工具侧载；不支持 App Store。",
             "- **软件内更新失败**：可手动下载本页对应平台安装包覆盖安装；无签名通道也可先检查 \u0060unsigned/latest.json\u0060 是否可访问。",

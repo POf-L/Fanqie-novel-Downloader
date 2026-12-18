@@ -119,7 +119,26 @@
 
 <br>
 
-发布包未做上述系统签名。请先确认文件来自本项目 Releases 并核对 SHA256 校验值，再决定是否继续运行。macOS 首次打开时，可能需要在系统“隐私与安全性”中单独允许该应用；请勿关闭系统整体安全防护。
+发布包未做上述系统签名。请先确认文件来自本项目 Releases 并核对 SHA256 校验值，再决定是否继续运行。macOS 的处理办法见下一条；请勿关闭系统整体安全防护。
+
+</details>
+
+<details>
+<summary><strong>macOS 安装后打不开，提示“Apple 无法验证是否包含恶意软件”或“已损坏”，怎么办？</strong></summary>
+
+<br>
+
+macOS 包只做了 ad-hoc 签名，没有 Developer ID 签名，也没有经过 Apple 公证，所以从网上下载后首次打开会被 Gatekeeper 拦下，弹窗里只有“完成”和“移到废纸篓”。这不是安装包损坏。
+
+1. 确认下载的架构正确：M 系列芯片选 `darwin-aarch64.dmg`，Intel 芯片选 `darwin-x64.dmg`。
+2. 打开 DMG，把应用拖进“应用程序”。
+3. 打开“终端”，执行下面这行命令，去掉下载隔离标记后再打开应用：
+
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Fanqie Novel Downloader.app"
+   ```
+
+也可以不用终端：先双击打开一次并关掉拦截弹窗，再到“系统设置 → 隐私与安全性”，滚到页面最下方的“安全性”一栏，点应用名旁边的“仍要打开”并输入密码。这个按钮只在刚被拦截后出现，不在“文件和文件夹”等子页面里。
 
 </details>
 

@@ -160,7 +160,8 @@ class PrepareReleaseArtifactsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         notes = notes_path.read_text(encoding="utf-8")
-        self.assertIn("未签名、未公证的侧载包", notes)
+        self.assertIn("ad-hoc 签名、未公证的侧载包", notes)
+        self.assertIn('xattr -dr com.apple.quarantine "/Applications/Fanqie Novel Downloader.app"', notes)
         self.assertIn("使用发布密钥签名并经 `apksigner` 验证", notes)
         self.assertIn("无 Apple 签名侧载模式", notes)
         self.assertIn("这是 prerelease", notes)
