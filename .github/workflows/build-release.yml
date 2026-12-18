@@ -2703,7 +2703,7 @@ jobs:
       needs.prepare.result == 'success' &&
       needs.verify.result == 'success' &&
       needs.release-bootstrap.result == 'success' &&
-      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || (needs.desktop.result == 'failure' && needs.desktop-fallback.result == 'success')) &&
+      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || ((needs.desktop.result == 'failure' || needs.desktop.result == 'cancelled') && needs.desktop-fallback.result == 'success')) &&
       (needs.desktop-fallback.result == 'success' || needs.desktop-fallback.result == 'skipped') &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
       (needs.ios.result == 'success' || needs.ios.result == 'skipped' || needs.ios.result == 'failure')
@@ -2782,7 +2782,7 @@ jobs:
       needs.prepare.result == 'success' &&
       needs.verify.result == 'success' &&
       needs.release-bootstrap.result == 'success' &&
-      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || (needs.desktop.result == 'failure' && needs.desktop-fallback.result == 'success')) &&
+      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || ((needs.desktop.result == 'failure' || needs.desktop.result == 'cancelled') && needs.desktop-fallback.result == 'success')) &&
       (needs.desktop-fallback.result == 'success' || needs.desktop-fallback.result == 'skipped') &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
       (needs.ios.result == 'success' || needs.ios.result == 'skipped' || needs.ios.result == 'failure')
