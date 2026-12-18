@@ -54,10 +54,12 @@ class MacosCrossWorkflowTest(unittest.TestCase):
 
     def test_finalizers_accept_native_failure_covered_by_fallback(self):
         # GitHub cancels macOS jobs that wait 15 minutes for a runner; the
-        # matrix then reports failure even though the fallback filled the gap.
+        # matrix then reports failure (or cancelled) even though the fallback
+        # filled the gap.
         accepted = (
             "(needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || "
-            "(needs.desktop.result == 'failure' && needs.desktop-fallback.result == 'success')) &&"
+            "((needs.desktop.result == 'failure' || needs.desktop.result == 'cancelled') && "
+            "needs.desktop-fallback.result == 'success')) &&"
         )
         self.assertEqual(WORKFLOW.count(accepted), 2)
         self.assertNotIn(
