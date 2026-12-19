@@ -1017,6 +1017,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 "ci.yml",
                 "issue-auto-close.yml",
                 "issue-log-check.yml",
+                "issue-spam-guard.yml",
                 "issue-triage.yml",
                 "maintenance-merge-drafts.yml",
                 "release-maintenance.yml",
