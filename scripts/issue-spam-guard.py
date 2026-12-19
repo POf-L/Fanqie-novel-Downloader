@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""自动识别并清除 Issue 评论/正文中的投毒与远程执行命令。
+"""自动识别并原地脱敏 Issue 评论/正文中的疑似投毒命令。
 
 设计原则：
-1. 剥离 Markdown 引用行（以 > 开头）后再匹配，避免误删引用恶意内容提醒他人的正常用户。
-2. 跳过仓库拥有者、成员、协作者和 Bot 账号。
-3. 所有外部正文只通过 GitHub API 读取，从不拼进 shell 命令。
-4. 默认仅删除高置信度投毒评论；若配置了 MODERATION_BLOCK_TOKEN 则同时拉黑该账号。
+1. 不删除评论、不关闭/锁定 Issue、不拉黑任何用户——防止误判误伤正常用户。
+2. 仅对未引用的普通行（不以 > 开头）按行匹配，将命中的疑似恶意命令整行替换为安全提示占位文本。
+3. 跳过仓库拥有者、成员、协作者和 Bot 账号。
+4. 所有外部正文只通过 GitHub API 读取，从不拼进 shell 命令。
 """
 from __future__ import annotations
 
@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Iterable
 
 TRUSTED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+REDACTION_TEXT = "[已自动移除疑似恶意/远程执行命令，防止误执行；如系误判请联系维护者恢复]"
 
-# 仅匹配未引用正文中的高置信度远程执行 / 下载即执行 / 混淆投毒原语。
+# 仅匹配未引用行中的高置信度远程执行 / 下载即执行 / 混淆投毒原语。
 SPAM_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
         "powershell_iex_remote",
@@ -85,26 +86,39 @@ SPAM_RULES: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
-def strip_quoted_lines(text: str) -> str:
-    """移除 Markdown 引用行，避免误判引用投毒内容提醒他人的回复。"""
-    kept = []
-    for line in (text or "").splitlines():
-        if line.lstrip().startswith(">"):
+def redact_suspicious_commands(text: str) -> tuple[str, list[str]]:
+    """逐行检测并原地替换命中的疑似恶意命令。
+
+    Markdown 引用行（以 > 开头）跳过不处理，避免误改引用提醒他人的回复。
+    返回 (替换后的文本, 命中的规则名称去重排序列表)。
+    """
+    if not text:
+        return text, []
+
+    hits: set[str] = set()
+    lines = text.splitlines(keepends=True)
+    output: list[str] = []
+
+    for raw_line in lines:
+        if raw_line.endswith("\r\n"):
+            line, ending = raw_line[:-2], "\r\n"
+        elif raw_line.endswith("\n"):
+            line, ending = raw_line[:-1], "\n"
+        else:
+            line, ending = raw_line, ""
+
+        if line.lstrip().startswith(">") or REDACTION_TEXT in line:
+            output.append(raw_line)
             continue
-        kept.append(line)
-    return "\n".join(kept)
 
+        matched = [name for name, pattern in SPAM_RULES if pattern.search(line)]
+        if matched:
+            hits.update(matched)
+            output.append(f"{REDACTION_TEXT}{ending}")
+        else:
+            output.append(raw_line)
 
-def detect_spam_rules(text: str) -> list[str]:
-    """返回命中的高置信度投毒规则名称列表。"""
-    cleaned = strip_quoted_lines(text)
-    if not cleaned.strip():
-        return []
-    hits = []
-    for name, pattern in SPAM_RULES:
-        if pattern.search(cleaned):
-            hits.append(name)
-    return hits
+    return "".join(output), sorted(hits)
 
 
 def is_trusted_user(user: dict | None, association: str | None, repo_owner: str) -> bool:
@@ -120,21 +134,13 @@ def is_trusted_user(user: dict | None, association: str | None, repo_owner: str)
     return False
 
 
-def gh(
-    *args: str,
-    stdin: str | None = None,
-    token: str | None = None,
-) -> str:
-    env = os.environ.copy()
-    if token:
-        env["GH_TOKEN"] = token
+def gh(*args: str, stdin: str | None = None) -> str:
     result = subprocess.run(
         ["gh", *args],
         input=stdin,
         capture_output=True,
         text=True,
         check=False,
-        env=env,
     )
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"gh {args[0]} 失败")
@@ -150,21 +156,6 @@ def append_summary(lines: Iterable[str]) -> None:
             fh.write(line + "\n")
 
 
-def try_block_user(login: str, dry_run: bool) -> str:
-    if not login:
-        return "skipped (empty login)"
-    block_token = os.environ.get("MODERATION_BLOCK_TOKEN", "").strip()
-    if not block_token:
-        return "skipped (MODERATION_BLOCK_TOKEN 未配置)"
-    if dry_run:
-        return f"dry-run: would block @{login}"
-    try:
-        gh("api", "-X", "PUT", f"user/blocks/{login}", token=block_token)
-        return f"blocked @{login}"
-    except Exception as exc:
-        return f"block failed: {exc}"
-
-
 def handle_comment(repo: str, comment_id: str, dry_run: bool) -> int:
     owner = repo.split("/", 1)[0]
     comment = json.loads(gh("api", f"repos/{repo}/issues/comments/{comment_id}"))
@@ -176,33 +167,40 @@ def handle_comment(repo: str, comment_id: str, dry_run: bool) -> int:
         print(f"跳过受信任账号：{login} ({association})")
         return 0
 
-    hits = detect_spam_rules(comment.get("body") or "")
-    if not hits:
-        print(f"评论 {comment_id} 未命中投毒规则")
+    original = comment.get("body") or ""
+    sanitized, hits = redact_suspicious_commands(original)
+    if not hits or sanitized == original:
+        print(f"评论 {comment_id} 未命中疑似恶意命令")
         return 0
 
-    print(f"命中投毒规则：{hits}，评论 {comment_id}，作者 @{login}")
+    print(f"命中疑似恶意命令：{hits}，评论 {comment_id}，作者 @{login}")
     if dry_run:
-        block_status = try_block_user(login, dry_run=True)
         append_summary([
-            "### 投毒检测（dry-run）",
+            "### 疑似投毒命令检测（dry-run）",
             f"- 评论 ID：`{comment_id}`",
             f"- 作者：`@{login}`",
             f"- 命中规则：`{', '.join(hits)}`",
-            f"- 动作：未执行删除；拉黑={block_status}",
+            "- 动作：未执行修改（dry-run）；不删评论、不拉黑用户",
         ])
         return 0
 
-    gh("api", "-X", "DELETE", f"repos/{repo}/issues/comments/{comment_id}")
-    block_status = try_block_user(login, dry_run=False)
+    gh(
+        "api",
+        "-X",
+        "PATCH",
+        f"repos/{repo}/issues/comments/{comment_id}",
+        "--input",
+        "-",
+        stdin=json.dumps({"body": sanitized}, ensure_ascii=False),
+    )
     append_summary([
-        "### 已清除投毒评论",
+        "### 已原地替换疑似投毒命令",
         f"- 评论 ID：`{comment_id}`",
         f"- 作者：`@{login}`",
         f"- 命中规则：`{', '.join(hits)}`",
-        f"- 拉黑状态：{block_status}",
+        "- 动作：仅替换命令行内容为安全提示；保留评论且未拉黑用户",
     ])
-    print(f"已删除投毒评论 {comment_id}；拉黑状态：{block_status}")
+    print(f"已原地替换评论 {comment_id} 中的疑似恶意命令（保留评论，未拉黑用户）")
     return 0
 
 
@@ -220,57 +218,45 @@ def handle_issue(repo: str, issue_number: str, dry_run: bool) -> int:
         print(f"跳过受信任账号：{login} ({association})")
         return 0
 
-    combined = f"{issue.get('title') or ''}\n{issue.get('body') or ''}"
-    hits = detect_spam_rules(combined)
-    if not hits:
-        print(f"Issue #{issue_number} 未命中投毒规则")
+    original = issue.get("body") or ""
+    sanitized, hits = redact_suspicious_commands(original)
+    if not hits or sanitized == original:
+        print(f"Issue #{issue_number} 正文未命中疑似恶意命令")
         return 0
 
-    print(f"命中投毒规则：{hits}，Issue #{issue_number}，作者 @{login}")
+    print(f"命中疑似恶意命令：{hits}，Issue #{issue_number}，作者 @{login}")
     if dry_run:
-        block_status = try_block_user(login, dry_run=True)
         append_summary([
-            "### 投毒 Issue 检测（dry-run）",
+            "### 疑似投毒命令检测（dry-run）",
             f"- Issue：`#{issue_number}`",
             f"- 作者：`@{login}`",
             f"- 命中规则：`{', '.join(hits)}`",
-            f"- 动作：未执行关闭/锁定；拉黑={block_status}",
+            "- 动作：未执行修改（dry-run）；不关闭/锁定 Issue、不拉黑用户",
         ])
         return 0
 
-    # 创建 spam 标签（已存在则忽略）
-    subprocess.run(
-        ["gh", "label", "create", "spam", "--color", "B60205", "--description", "恶意命令或投毒内容"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
     gh(
-        "api", "-X", "POST", f"repos/{repo}/issues/{issue_number}/labels",
-        "--input", "-", stdin=json.dumps({"labels": ["spam"]}, ensure_ascii=False),
+        "api",
+        "-X",
+        "PATCH",
+        f"repos/{repo}/issues/{issue_number}",
+        "--input",
+        "-",
+        stdin=json.dumps({"body": sanitized}, ensure_ascii=False),
     )
-    gh(
-        "api", "-X", "PATCH", f"repos/{repo}/issues/{issue_number}",
-        "--input", "-", stdin=json.dumps({"state": "closed", "state_reason": "not_planned"}),
-    )
-    gh(
-        "api", "-X", "PUT", f"repos/{repo}/issues/{issue_number}/lock",
-        "--input", "-", stdin=json.dumps({"lock_reason": "spam"}),
-    )
-    block_status = try_block_user(login, dry_run=False)
     append_summary([
-        "### 已处置投毒 Issue",
+        "### 已原地替换 Issue 正文中的疑似投毒命令",
         f"- Issue：`#{issue_number}`",
         f"- 作者：`@{login}`",
         f"- 命中规则：`{', '.join(hits)}`",
-        f"- 动作：已加 `spam` 标签、关闭为 not_planned 并锁定（spam）",
-        f"- 拉黑状态：{block_status}",
+        "- 动作：仅替换命令行内容为安全提示；未关闭/锁定 Issue、未拉黑用户",
     ])
+    print(f"已原地替换 Issue #{issue_number} 正文中的疑似恶意命令（未关闭/锁定，未拉黑用户）")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="自动识别并清除 Issue 评论/正文中的投毒命令")
+    parser = argparse.ArgumentParser(description="自动识别并原地替换 Issue 评论/正文中的疑似投毒命令")
     parser.add_argument("--dry-run", action="store_true", help="仅检测不执行写操作")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

@@ -1,10 +1,13 @@
-name: 自动识别并清除投毒评论
+name: 自动替换疑似投毒命令
 
-# 检测 Issue 评论与正文中的远程执行投毒特征（如 PowerShell iex/irm 混淆命令、
+# 检测 Issue 评论与正文中的疑似远程执行/混淆投毒命令（如 PowerShell iex/irm、
 # curl|bash、certutil/mshta、base64 解码执行等）。
+# 为避免误判误伤正常用户：
+#   - 不删除评论
+#   - 不关闭或锁定 Issue
+#   - 不拉黑任何用户
+# 仅把未引用行中命中的命令原地替换为安全提示占位文本。
 # 正文与作者全部通过 GitHub API 读取，从不把不可信文本拼进 shell。
-# 若仓库配置了 MODERATION_BLOCK_TOKEN（具有 user 权限的 PAT），会同时拉黑投毒账号；
-# 未配置时仅删除评论并在 summary 中提示，不影响主流程。
 
 on:
   issue_comment:
@@ -19,7 +22,7 @@ on:
         default: ""
         type: string
       dry_run:
-        description: "只输出检测结果，不删除评论或关闭 Issue"
+        description: "只输出检测结果，不修改评论或 Issue"
         required: false
         default: true
         type: boolean
@@ -52,12 +55,10 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: scripts
-      - name: 检测并处置恶意评论或 Issue
+      - name: 检测并就地脱敏疑似恶意命令
         env:
           GH_TOKEN: ${{ github.token }}
-          MODERATION_BLOCK_TOKEN: ${{ secrets.MODERATION_BLOCK_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
           ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue || '' }}
           COMMENT_ID: ${{ github.event.comment.id || '' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
