@@ -110,7 +110,7 @@ jobs:
           fi
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ inputs.source_ref }}
@@ -183,7 +183,7 @@ jobs:
 
       - name: Upload third-party license list
         if: steps.licenses.outputs.available == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: third-party-licenses
           path: ${{ runner.temp }}/third-party-licenses/THIRD_PARTY_LICENSES.html
@@ -539,7 +539,7 @@ jobs:
       summary: ${{ steps.silent_verify.outputs.summary }}
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -549,7 +549,7 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_*.py'
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_ref }}
@@ -599,7 +599,7 @@ jobs:
       release_id: ${{ steps.release-id.outputs.release_id }}
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -991,7 +991,7 @@ jobs:
 
       - name: Download third-party license list
         if: steps.release-id.outputs.release_id != '' && needs.prepare.outputs.third_party_licenses == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ runner.temp }}/third-party-licenses
@@ -1051,7 +1051,7 @@ jobs:
           } >> "${GITHUB_ENV}"
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_ref }}
@@ -1062,7 +1062,7 @@ jobs:
 
       - name: Download third-party license list
         if: needs.prepare.outputs.third_party_licenses == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ env.PRIVATE_SOURCE_PATH }}/src-tauri/licenses
@@ -1079,7 +1079,7 @@ jobs:
           echo "第三方许可证清单已就位"
 
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -1585,7 +1585,7 @@ jobs:
           } >> "${GITHUB_ENV}"
 
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -1688,7 +1688,7 @@ jobs:
 
       - name: Checkout private Tauri source
         if: steps.need.outputs.run == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_ref }}
@@ -1699,7 +1699,7 @@ jobs:
 
       - name: Download third-party license list
         if: needs.prepare.outputs.third_party_licenses == 'true' && steps.need.outputs.run == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ env.PRIVATE_SOURCE_PATH }}/src-tauri/licenses
@@ -2215,7 +2215,7 @@ jobs:
         run: echo "CARGO_TERM_QUIET=true" >> "${GITHUB_ENV}"
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_ref }}
@@ -2226,7 +2226,7 @@ jobs:
 
       - name: Download third-party license list
         if: needs.prepare.outputs.third_party_licenses == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ env.PRIVATE_SOURCE_PATH }}/src-tauri/licenses
@@ -2243,7 +2243,7 @@ jobs:
           echo "第三方许可证清单已就位"
 
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -2488,7 +2488,7 @@ jobs:
         run: echo "CARGO_TERM_QUIET=true" >> "${GITHUB_ENV}"
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_ref }}
@@ -2499,7 +2499,7 @@ jobs:
 
       - name: Download third-party license list
         if: needs.prepare.outputs.third_party_licenses == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ env.PRIVATE_SOURCE_PATH }}/src-tauri/licenses
@@ -2516,7 +2516,7 @@ jobs:
           echo "第三方许可证清单已就位"
 
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -2712,7 +2712,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -2791,7 +2791,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -2961,7 +2961,7 @@ jobs:
       release_id: ${{ steps.release-id.outputs.release_id }}
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -3078,7 +3078,7 @@ jobs:
           } >> "${GITHUB_ENV}"
 
       - name: Checkout private Tauri source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
           ref: ${{ needs.prepare.outputs.source_commit_full }}
@@ -3089,7 +3089,7 @@ jobs:
 
       - name: Download third-party license list
         if: needs.prepare.outputs.third_party_licenses == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: third-party-licenses
           path: ${{ env.PRIVATE_SOURCE_PATH }}/src-tauri/licenses
@@ -3106,7 +3106,7 @@ jobs:
           echo "第三方许可证清单已就位"
 
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
@@ -3254,7 +3254,7 @@ jobs:
           shasum -a 256 "${dmg_asset}" "${zip_asset}"
 
       - name: Upload unsigned macOS bundles
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/unsigned-macos-${{ matrix.arch }}/*
@@ -3269,14 +3269,14 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout release wrapper
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: release-wrapper
           persist-credentials: false
           sparse-checkout: scripts
 
       - name: Download unsigned macOS bundles
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: unsigned-macos-*
           path: dist

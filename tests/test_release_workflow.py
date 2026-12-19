@@ -622,7 +622,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         )
         self.assertEqual(private_checkouts, 7)
         checkouts = re.findall(
-            r"uses: actions/checkout@[0-9a-f]{40} # v4[^\n]*\n        with:\n(?:          .*\n)+",
+            r"uses: actions/checkout@[0-9a-f]{40} # v7[^\n]*\n        with:\n(?:          .*\n)+",
             self.workflow,
         )
         private = [block for block in checkouts if "PRIVATE_SOURCE_TOKEN" in block]
