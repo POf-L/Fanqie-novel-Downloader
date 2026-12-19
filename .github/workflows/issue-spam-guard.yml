@@ -1,0 +1,76 @@
+name: 自动识别并清除投毒评论
+
+# 检测 Issue 评论与正文中的远程执行投毒特征（如 PowerShell iex/irm 混淆命令、
+# curl|bash、certutil/mshta、base64 解码执行等）。
+# 正文与作者全部通过 GitHub API 读取，从不把不可信文本拼进 shell。
+# 若仓库配置了 MODERATION_BLOCK_TOKEN（具有 user 权限的 PAT），会同时拉黑投毒账号；
+# 未配置时仅删除评论并在 summary 中提示，不影响主流程。
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "可选：只扫描指定 Issue 编号（配合 dry_run 使用）"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "只输出检测结果，不删除评论或关闭 Issue"
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  guard:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request == null &&
+        github.event.comment.user.type != 'Bot' &&
+        github.event.comment.user.login != github.repository_owner) ||
+      (github.event_name == 'issues' &&
+        github.event.issue.pull_request == null &&
+        github.event.issue.user.type != 'Bot' &&
+        github.event.issue.user.login != github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-spam-guard-${{ github.event.issue.number || github.event.inputs.issue || 'dispatch' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout guard script
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: 检测并处置恶意评论或 Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODERATION_BLOCK_TOKEN: ${{ secrets.MODERATION_BLOCK_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue || '' }}
+          COMMENT_ID: ${{ github.event.comment.id || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$DRY_RUN" = true ]; then
+            args+=(--dry-run)
+          fi
+          if [ -n "$COMMENT_ID" ]; then
+            python3 scripts/issue-spam-guard.py "${args[@]}" comment --comment-id "$COMMENT_ID"
+          elif [ -n "$ISSUE_NUMBER" ]; then
+            python3 scripts/issue-spam-guard.py "${args[@]}" issue --issue "$ISSUE_NUMBER"
+          else
+            echo "未指定 ISSUE_NUMBER 或 COMMENT_ID，跳过"
+          fi
