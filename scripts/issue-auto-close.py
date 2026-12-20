@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""只关闭明确标记为“等待反馈”且作者 24 小时未回应的 Issue。
+"""只关闭明确标记为“等待反馈”或“已修复待确认”且作者 24 小时未回应的 Issue。
 
-定时任务每 30 分钟检查一次。仅当 Issue 带“等待反馈”标签、维护者/自动检查
-在作者最近发言之后已回复、且之后没有用户继续发言并满 24 小时才关闭；
+定时任务每 30 分钟检查一次。仅当 Issue 带“等待反馈”或“已修复待确认”标签、
+维护者/自动检查在作者最近发言之后已回复、且之后没有用户继续发言并满 24 小时才关闭；
 “保持开启”、仓库所有者、机器人和维护者自己提交的 Issue 不自动关闭。
 作者在自动关闭后再次评论会自动重新打开。
 
@@ -23,6 +23,8 @@ from typing import NamedTuple
 GRACE = timedelta(hours=24)
 EXEMPT_LABEL = "保持开启"
 WAITING_LABEL = "等待反馈"
+FIXED_PENDING_LABEL = "已修复待确认"
+AUTO_CLOSE_LABELS = (WAITING_LABEL, FIXED_PENDING_LABEL)
 MARKER = "<!-- fanqie-auto-close -->"
 REOPEN_MARKER = "<!-- fanqie-auto-reopen -->"
 MAINTAINER_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
@@ -67,8 +69,9 @@ class Decision(NamedTuple):
 def decide(issue: dict, now: datetime, owner: str) -> Decision:
     """判断一条开着的 Issue 现在该不该自动关闭。issue 是 GraphQL 返回的节点。"""
     labels = {node["name"] for node in issue.get("labels", {}).get("nodes", [])}
-    if WAITING_LABEL not in labels:
-        return Decision(False, f"没有“{WAITING_LABEL}”标签")
+    matched_label = next((label for label in AUTO_CLOSE_LABELS if label in labels), None)
+    if not matched_label:
+        return Decision(False, f"没有“{WAITING_LABEL}”或“{FIXED_PENDING_LABEL}”标签")
     if EXEMPT_LABEL in labels:
         return Decision(False, f"有“{EXEMPT_LABEL}”标签")
     author = issue.get("author")
@@ -111,8 +114,9 @@ def decide(issue: dict, now: datetime, owner: str) -> Decision:
         if reopened and reopened >= since:
             return Decision(False, "Issue 在最近回复后重新打开，需要重新等待维护者回复")
     if now - since < GRACE:
-        return Decision(False, f"距离等待反馈回复不到 24 小时（{since.isoformat()}）")
-    return Decision(True, f"“{WAITING_LABEL}”后超过 24 小时没有作者回复（{since.isoformat()}）", "not_planned")
+        return Decision(False, f"距离“{matched_label}”回复不到 24 小时（{since.isoformat()}）")
+    state_reason = "completed" if FIXED_PENDING_LABEL in labels else "not_planned"
+    return Decision(True, f"“{matched_label}”后超过 24 小时没有作者回复（{since.isoformat()}）", state_reason)
 
 
 def should_reopen(issue: dict, commenter: str) -> bool:

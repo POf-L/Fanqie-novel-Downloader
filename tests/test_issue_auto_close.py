@@ -66,6 +66,24 @@ class DecideTest(unittest.TestCase):
         self.assertIn("24 小时", MODULE.CLOSE_WAITING)
         self.assertIn("如仍有问题可重新打开", MODULE.CLOSE_WAITING)
 
+    def test_fixed_pending_more_than_24h_closes_as_completed(self):
+        data = issue([c(MAINTAINER, "2026-11-04T10:00:00Z")], labels=["错误反馈", "已修复待确认"])
+        result = self.decide(data)
+        self.assertTrue(result.close)
+        self.assertEqual(result.state_reason, "completed")
+        self.assertIn("已修复待确认", result.why)
+
+    def test_fixed_pending_guards_match_waiting(self):
+        recent = issue([c(MAINTAINER, "2026-11-06T00:00:00Z")], labels=["已修复待确认"])
+        self.assertFalse(self.decide(recent).close)
+        replied = issue([
+            c(MAINTAINER, "2026-11-04T10:00:00Z"),
+            c(USER, "2026-11-05T00:00:00Z"),
+        ], labels=["已修复待确认"])
+        self.assertFalse(self.decide(replied).close)
+        exempt = issue([c(MAINTAINER, "2026-11-04T10:00:00Z")], labels=["已修复待确认", "保持开启"])
+        self.assertFalse(self.decide(exempt).close)
+
     def test_recent_waiting_reply_stays_open(self):
         data = issue([c(MAINTAINER, "2026-11-06T00:00:00Z")], labels=["等待反馈"])
         self.assertFalse(self.decide(data).close)

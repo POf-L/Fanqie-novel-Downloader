@@ -1,6 +1,6 @@
-name: 等待反馈 24 小时自动关闭
+name: 等待反馈/已修复待确认 24 小时自动关闭
 
-# 只关闭显式标记“等待反馈”且 24 小时无作者回复的 Issue；所有其他 Issue 不受影响。
+# 只关闭显式标记“等待反馈”或“已修复待确认”且 24 小时无作者回复的 Issue；所有其他 Issue 不受影响。
 # 作者留言后会自动重新打开，完整规则见 CONTRIBUTING.md 和 scripts/issue-auto-close.py。
 # 正文和评论只通过 GitHub API 读取，从不拼进脚本。
 
@@ -36,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: scripts
-      - name: 关闭等待反馈超过 24 小时的 Issue
+      - name: 关闭等待反馈或已修复待确认超过 24 小时的 Issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -47,6 +47,8 @@ jobs:
             --description "不会被 24 小时自动关闭" >/dev/null 2>&1 || true
           gh label create "等待反馈" --color FBCA04 \
             --description "等待提交者补充信息；24 小时无回复后自动关闭" >/dev/null 2>&1 || true
+          gh label create "已修复待确认" --color 0E8A16 \
+            --description "已发布修复待提交者确认；24 小时无回复后自动关闭" >/dev/null 2>&1 || true
           args=()
           if [ "$DRY_RUN" = true ]; then
             args+=(--dry-run)
