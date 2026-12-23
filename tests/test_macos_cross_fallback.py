@@ -53,19 +53,94 @@ class MacosCrossWorkflowTest(unittest.TestCase):
         self.assertIn("FanqieNovelDownloader-tauri-darwin-${arch}.app.tar.gz", WORKFLOW)
 
     def test_finalizers_accept_native_failure_covered_by_fallback(self):
-        # GitHub cancels macOS jobs that wait 15 minutes for a runner; the
-        # matrix then reports failure (or cancelled) even though the fallback
-        # filled the gap.
+        # GitHub may cancel a macOS matrix leg after 15m waiting for a runner
+        # even when desktop-fallback succeeds and fills the gap. Rely on
+        # desktop-fallback == 'success' directly (finalizers audit every
+        # selected platform's assets), and require desktop success/skipped only
+        # when desktop-fallback itself was skipped.
         accepted = (
-            "(needs.desktop.result == 'success' || needs.desktop.result == 'skipped' || "
-            "((needs.desktop.result == 'failure' || needs.desktop.result == 'cancelled') && "
-            "needs.desktop-fallback.result == 'success')) &&"
+            "(needs.desktop-fallback.result == 'success' || "
+            "((needs.desktop.result == 'success' || needs.desktop.result == 'skipped') && "
+            "needs.desktop-fallback.result == 'skipped')) &&"
         )
         self.assertEqual(WORKFLOW.count(accepted), 2)
         self.assertNotIn(
-            "(needs.desktop.result == 'success' || needs.desktop.result == 'skipped') &&",
+            "\n      (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') &&",
             WORKFLOW,
         )
+
+    def test_finalizer_if_truth_table_covers_desktop_cancel_and_fallback(self):
+        # Extract the folded `if: >-` expression directly with stdlib so CI
+        # does not depend on PyYAML.
+        def job_if(job_name):
+            section = WORKFLOW.split(f"\n  {job_name}:\n", 1)[1].split(
+                "\n    permissions:\n", 1
+            )[0]
+            block = section.split("    if: >-\n", 1)[1]
+            return " ".join(line.strip() for line in block.splitlines() if line.strip())
+
+        def eval_if(expr, ctx):
+            py_expr = (
+                expr.replace("always()", "True")
+                .replace("&&", " and ")
+                .replace("||", " or ")
+                .replace(" true", " True")
+                .replace(" false", " False")
+            )
+            return bool(eval(py_expr, {"__builtins__": {}}, ctx))
+
+        class Dot(dict):
+            def __getattr__(self, name):
+                return self[name]
+
+        def eval_job_if(job_name, desktop, fallback, unsigned_mode="false"):
+            expr = (
+                job_if(job_name)
+                .replace("release-bootstrap", "release_bootstrap")
+                .replace("desktop-fallback", "desktop_fallback")
+            )
+            ctx = {
+                "inputs": Dot(
+                    publish_release=True,
+                    publish_unsigned_prerelease=False,
+                    publish_unsigned_release=True,
+                ),
+                "needs": Dot(
+                    prepare=Dot(result="success", outputs=Dot(unsigned_mode=unsigned_mode)),
+                    verify=Dot(result="success"),
+                    release_bootstrap=Dot(result="success"),
+                    desktop=Dot(result=desktop),
+                    desktop_fallback=Dot(result=fallback),
+                    android=Dot(result="success"),
+                    ios=Dot(result="success"),
+                ),
+            }
+            return eval_if(expr, ctx)
+
+        expected = {
+            ("success", "success"): True,
+            ("success", "skipped"): True,
+            ("skipped", "skipped"): True,
+            ("skipped", "success"): True,
+            ("failure", "success"): True,
+            ("cancelled", "success"): True,
+            ("failure", "skipped"): False,
+            ("cancelled", "skipped"): False,
+            ("success", "failure"): False,
+            ("failure", "failure"): False,
+            ("cancelled", "cancelled"): False,
+        }
+        for (desktop, fallback), want in expected.items():
+            self.assertEqual(
+                eval_job_if("finalize", desktop, fallback, unsigned_mode="false"),
+                want,
+                f"finalize desktop={desktop} fallback={fallback}",
+            )
+            self.assertEqual(
+                eval_job_if("finalize-unsigned-release", desktop, fallback, unsigned_mode="true"),
+                want,
+                f"finalize-unsigned-release desktop={desktop} fallback={fallback}",
+            )
 
     def test_signed_macos_release_never_uses_cross_build(self):
         self.assertIn("Refuse signed macOS builds on Linux", WORKFLOW)
