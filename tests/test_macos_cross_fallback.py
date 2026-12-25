@@ -98,6 +98,7 @@ class MacosCrossWorkflowTest(unittest.TestCase):
                 job_if(job_name)
                 .replace("release-bootstrap", "release_bootstrap")
                 .replace("desktop-fallback", "desktop_fallback")
+                .replace("ios-fallback", "ios_fallback")
             )
             ctx = {
                 "inputs": Dot(
@@ -113,6 +114,7 @@ class MacosCrossWorkflowTest(unittest.TestCase):
                     desktop_fallback=Dot(result=fallback),
                     android=Dot(result="success"),
                     ios=Dot(result="success"),
+                    ios_fallback=Dot(result="success"),
                 ),
             }
             return eval_if(expr, ctx)

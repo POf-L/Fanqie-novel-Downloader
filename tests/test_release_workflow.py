@@ -161,7 +161,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.workflow.count(
                 'bash "${GITHUB_WORKSPACE}/release-wrapper/scripts/install-cargo-tauri.sh"'
             ),
-            2,
+            3,
         )
         self.assertNotIn("cargo install tauri-cli", self.workflow)
         installer = (ROOT / "scripts" / "install-cargo-tauri.sh").read_text(
@@ -620,7 +620,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         private_checkouts = self.workflow.count(
             "token: ${{ secrets.PRIVATE_SOURCE_TOKEN }}"
         )
-        self.assertEqual(private_checkouts, 7)
+        self.assertEqual(private_checkouts, 8)
         checkouts = re.findall(
             r"uses: actions/checkout@[0-9a-f]{40} # v7[^\n]*\n        with:\n(?:          .*\n)+",
             self.workflow,
@@ -628,7 +628,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
         private = [block for block in checkouts if "PRIVATE_SOURCE_TOKEN" in block]
         self.assertEqual(len(private), private_checkouts)
         upload_wrappers = [block for block in checkouts if "sparse-checkout: scripts" in block]
-        self.assertEqual(len(upload_wrappers), 6)
+        self.assertEqual(len(upload_wrappers), 7)
         for block in private + upload_wrappers:
             self.assertIn("persist-credentials: false", block)
 
@@ -649,12 +649,12 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertIn(f"tauriScript: {silent}", step)
 
         raw_builds = re.findall(r"(?m)^.*cargo tauri (?:android|ios) build.*$", self.workflow)
-        self.assertEqual(len(raw_builds), 3)
+        self.assertEqual(len(raw_builds), 5)
         for line in raw_builds:
             self.assertRegex(line.strip(), r"^-- cargo tauri (android|ios) build")
         self.assertEqual(
             self.workflow.count('node "${GITHUB_WORKSPACE}/release-wrapper/scripts/silent-run.mjs"'),
-            3,
+            5,
         )
         for name in ("--name android-build", "--name ios-build-unsigned", "--name ios-build-app-store"):
             self.assertIn(name, self.workflow)
@@ -833,7 +833,11 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertEqual(body.count(append), 1, job)
             self.assertEqual(body.count('echo "CARGO_TERM_QUIET=true"'), 1, job)
         # 移动端不能设 RUSTFLAGS：会顶掉 cargo-mobile2 写的 target rustflags。
-        for job, end in (("android", "ios"), ("ios", "finalize")):
+        for job, end in (
+            ("android", "ios"),
+            ("ios", "ios-fallback"),
+            ("ios-fallback", "finalize"),
+        ):
             body = section(job, end)
             self.assertNotIn("RUSTFLAGS=", body, job)
             self.assertIn('echo "CARGO_TERM_QUIET=true" >> "${GITHUB_ENV}"', body)
@@ -847,17 +851,18 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.workflow.count(
                 "uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3"
             ),
-            3,
+            4,
         )
-        self.assertEqual(self.workflow.count('cache-workspace-crates: "false"'), 3)
+        self.assertEqual(self.workflow.count('cache-workspace-crates: "false"'), 4)
         self.assertEqual(
-            self.workflow.count("save-if: ${{ github.ref == 'refs/heads/main' }}"), 3
+            self.workflow.count("save-if: ${{ github.ref == 'refs/heads/main' }}"), 4
         )
         self.assertNotIn("cache-on-failure", self.workflow)
         for job, nxt in (
             ("desktop", "desktop-fallback"),
             ("android", "ios"),
-            ("ios", "finalize"),
+            ("ios", "ios-fallback"),
+            ("ios-fallback", "finalize"),
         ):
             section = self.workflow.split(f"\n  {job}:\n", 1)[1].split(f"\n  {nxt}:\n", 1)[0]
             with self.subTest(job=job):

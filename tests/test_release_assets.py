@@ -318,7 +318,7 @@ class WorkflowUsesReleaseIdTest(unittest.TestCase):
         self.assertIn('[[ ! "${RELEASE_ID}" =~ ^[1-9][0-9]*$ ]]', guard)
         self.assertIn("exit 1", guard)
         self.assertEqual(
-            self.workflow.count("- name: Require pre-created release ID"), 4
+            self.workflow.count("- name: Require pre-created release ID"), 5
         )
 
     def test_fallback_checks_assets_of_the_pre_created_draft(self):
