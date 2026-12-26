@@ -599,6 +599,10 @@ jobs:
       - name: Test and lint Tauri source (silent)
         id: silent_verify
         shell: bash
+        env:
+          PRIVATE_LOG_UPLOAD_REPO: ${{ env.PRIVATE_SOURCE_REPOSITORY }}
+          PRIVATE_SOURCE_TOKEN: ${{ secrets.PRIVATE_SOURCE_TOKEN }}
+          VERIFY_RUN_ID: ${{ github.run_id }}
         run: bash release-wrapper/scripts/silent-verify.sh "${PRIVATE_SOURCE_PATH}"
 
   release-bootstrap:
@@ -3299,7 +3303,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.macos_unsigned_matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
-    name: Build unsigned macOS ${{ matrix.arch }}
+    name: Build unsigned macOS
     steps:
       - name: Quiet cargo / rustc output in public logs
         # 公开日志不打印 rustc warning（会带源码片段）和 Compiling/Downloaded

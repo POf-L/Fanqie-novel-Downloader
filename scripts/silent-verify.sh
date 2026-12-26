@@ -18,6 +18,7 @@
 # 用法：silent-verify.sh <私有源码目录>
 set -uo pipefail
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="${1:?usage: silent-verify.sh <private-source-dir>}"
 cd "${source_dir}" || { echo "::error::找不到私有源码目录"; exit 2; }
 
@@ -62,8 +63,8 @@ for entry in "${checks[@]}"; do
   name="${entry%%|*}"
   command="${entry#*|}"
   start=${SECONDS}
-  # 命令来自上面写死的清单；stdin 关掉，stdout/stderr 只进本地文件。
-  bash -c "${command}" </dev/null >"${log_dir}/${name}.log" 2>&1
+  # 命令来自上面写死的清单；stdin 关掉，移除私有回传 token，stdout/stderr 只进本地文件。
+  env -u PRIVATE_SOURCE_TOKEN bash -c "${command}" </dev/null >"${log_dir}/${name}.log" 2>&1
   code=$?
   elapsed=$((SECONDS - start))
   if [[ ${code} -eq 0 ]]; then
@@ -89,6 +90,13 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   } >>"${GITHUB_OUTPUT}"
 fi
 if [[ ${#failed[@]} -gt 0 ]]; then
+  if [[ -n "${PRIVATE_LOG_UPLOAD_REPO:-}" && -n "${PRIVATE_SOURCE_TOKEN:-}" ]]; then
+    py_bin="$(command -v python3 || command -v python || true)"
+    if [[ -n "${py_bin}" && -f "${script_dir}/upload_verify_log.py" ]]; then
+      VERIFY_SOURCE_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)" \
+        "${py_bin}" "${script_dir}/upload_verify_log.py" "${log_dir}" "${failed[@]}" || true
+    fi
+  fi
   for name in "${failed[@]}"; do
     if [[ "${name}" == "checklist-sync" ]]; then
       continue
