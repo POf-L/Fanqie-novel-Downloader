@@ -45,6 +45,11 @@ on:
         required: false
         default: ""
         type: string
+      slim_no_vvc:
+        description: "极限瘦身模式：移除内置 vvdec WASM 软解包（约省 2.4 MB；仅影响无硬解的 BVC2 短剧播放）"
+        required: false
+        default: false
+        type: boolean
 
 # 默认只读；需要创建/编辑 Release 的 job 各自声明 contents: write。
 # verify 在公开 runner 上执行私有源码的构建脚本与测试，不需要也不应拿到写权限。
@@ -1162,6 +1167,23 @@ jobs:
           # above provide the core elements (appsink/appsrc/autoaudiosink) that
           # the bundler script expects in /usr/lib/<arch>-linux-gnu/gstreamer-1.0.
 
+      - name: Stage slim frontend assets
+        shell: bash
+        env:
+          SOURCE_PATH: ${{ env.PRIVATE_SOURCE_PATH }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
+        run: |
+          set -euo pipefail
+          if [[ -f "${SOURCE_PATH}/scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node "${SOURCE_PATH}/scripts/stage_frontend.js" "${args[@]}"
+          else
+            echo "::notice::未检测到 scripts/stage_frontend.js，沿用 web/static"
+          fi
+
       - name: Create release build config
         shell: python
         env:
@@ -1174,7 +1196,8 @@ jobs:
           import os
           from pathlib import Path
 
-          path = Path(os.environ["PRIVATE_SOURCE_PATH"]) / "src-tauri" / "tauri.release.conf.json"
+          source_root = Path(os.environ["PRIVATE_SOURCE_PATH"])
+          path = source_root / "src-tauri" / "tauri.release.conf.json"
           bundle = {
               "createUpdaterArtifacts":
                   os.environ["CREATE_UPDATER_ARTIFACTS"] == "true"
@@ -1190,17 +1213,15 @@ jobs:
               "https://github.com/POf-L/Fanqie-novel-Downloader/releases/download/"
               f"{os.environ['UPDATE_CHANNEL']}/latest.json"
           )
-          path.write_text(
-              json.dumps(
-                  {
-                      "version": os.environ["APP_VERSION"],
-                      "bundle": bundle,
-                      "plugins": {"updater": {"endpoints": [endpoint]}},
-                  },
-                  ensure_ascii=False,
-              ),
-              encoding="utf-8",
-          )
+          cfg = {
+              "version": os.environ["APP_VERSION"],
+              "bundle": bundle,
+              "plugins": {"updater": {"endpoints": [endpoint]}},
+          }
+          # Prefer slim staged frontend when scripts/stage_frontend.js produced web/dist.
+          if (source_root / "web" / "dist" / "index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
+          path.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
 
       - name: Require Apple signing and notarization secrets
         if: runner.os == 'macOS' && inputs.publish_release == true && !inputs.publish_unsigned_prerelease && !inputs.publish_unsigned_release
@@ -1248,6 +1269,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           FANQIE_UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
+          # CI-only size optimization: fat LTO + size opt keeps release downloads compact
+          # without slowing down local developer builds.
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_STRIP: "symbols"
         with:
           projectPath: ${{ env.PRIVATE_SOURCE_PATH }}
           # 构建输出（编译错误、链接命令、打包日志）只写 runner 本地临时文件，公开日志
@@ -1756,6 +1783,24 @@ jobs:
         # glib 等库。脚本改用 multiarch 装 arm64 开发包，并只对 aarch64 目标设 pkg-config。
         run: bash release-wrapper/scripts/setup-linux-arm64-cross.sh
 
+      - name: Stage slim frontend assets
+        if: steps.need.outputs.run == 'true'
+        shell: bash
+        env:
+          SOURCE_PATH: ${{ env.PRIVATE_SOURCE_PATH }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
+        run: |
+          set -euo pipefail
+          if [[ -f "${SOURCE_PATH}/scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node "${SOURCE_PATH}/scripts/stage_frontend.js" "${args[@]}"
+          else
+            echo "::notice::未检测到 scripts/stage_frontend.js，沿用 web/static"
+          fi
+
       - name: Create release build config
         if: steps.need.outputs.run == 'true'
         shell: python
@@ -1769,7 +1814,8 @@ jobs:
           import os
           from pathlib import Path
 
-          path = Path(os.environ["PRIVATE_SOURCE_PATH"]) / "src-tauri" / "tauri.release.conf.json"
+          source_root = Path(os.environ["PRIVATE_SOURCE_PATH"])
+          path = source_root / "src-tauri" / "tauri.release.conf.json"
           bundle = {
               "createUpdaterArtifacts":
                   os.environ["CREATE_UPDATER_ARTIFACTS"] == "true"
@@ -1785,17 +1831,14 @@ jobs:
               "https://github.com/POf-L/Fanqie-novel-Downloader/releases/download/"
               f"{os.environ['UPDATE_CHANNEL']}/latest.json"
           )
-          path.write_text(
-              json.dumps(
-                  {
-                      "version": os.environ["APP_VERSION"],
-                      "bundle": bundle,
-                      "plugins": {"updater": {"endpoints": [endpoint]}},
-                  },
-                  ensure_ascii=False,
-              ),
-              encoding="utf-8",
-          )
+          cfg = {
+              "version": os.environ["APP_VERSION"],
+              "bundle": bundle,
+              "plugins": {"updater": {"endpoints": [endpoint]}},
+          }
+          if (source_root / "web" / "dist" / "index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
+          path.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
 
       - name: Require Apple signing and notarization secrets
         if: steps.need.outputs.run == 'true' && runner.os == 'macOS' && inputs.publish_release == true && !inputs.publish_unsigned_prerelease && !inputs.publish_unsigned_release
@@ -1876,6 +1919,11 @@ jobs:
           if ! command -v tauri >/dev/null; then
             npm install --global --silent "@tauri-apps/cli@${TAURI_CLI_VERSION}" >/dev/null
           fi
+          # CI-only size optimization for cross-built desktop binary.
+          export CARGO_PROFILE_RELEASE_OPT_LEVEL="s"
+          export CARGO_PROFILE_RELEASE_LTO="fat"
+          export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1"
+          export CARGO_PROFILE_RELEASE_STRIP="symbols"
           # 和原生构建一样走 silent-run：公开日志只有通过/失败和用时。
           node "${wrapper}/silent-run.mjs" --tauri build \
             --target "${TARGET}" --no-bundle --runner cargo-zigbuild \
@@ -1913,6 +1961,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           FANQIE_UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_STRIP: "symbols"
         with:
           projectPath: ${{ env.PRIVATE_SOURCE_PATH }}
           # 构建输出（编译错误、链接命令、打包日志）只写 runner 本地临时文件，公开日志
@@ -2328,14 +2380,25 @@ jobs:
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
           VERSION_CODE: ${{ github.run_number }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
         run: |
+          if [[ -f "scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node scripts/stage_frontend.js "${args[@]}"
+          fi
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
+          cfg = {"version": os.environ["APP_VERSION"]}
+          if Path("web/dist/index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
           Path("src-tauri/tauri.android.release.conf.json").write_text(
-              json.dumps({"version": os.environ["APP_VERSION"]}, ensure_ascii=False),
+              json.dumps(cfg, ensure_ascii=False),
               encoding="utf-8",
           )
           PY
@@ -2368,6 +2431,10 @@ jobs:
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}
           FANQIE_UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_STRIP: "symbols"
         run: |
           set -euo pipefail
           # Gradle splits.abi produces three small single-ABI APKs plus a
@@ -2615,14 +2682,25 @@ jobs:
         shell: bash
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
         run: |
+          if [[ -f "scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node scripts/stage_frontend.js "${args[@]}"
+          fi
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
+          cfg = {"version": os.environ["APP_VERSION"]}
+          if Path("web/dist/index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
           Path("src-tauri/tauri.ios.release.conf.json").write_text(
-              json.dumps({"version": os.environ["APP_VERSION"]}, ensure_ascii=False),
+              json.dumps(cfg, ensure_ascii=False),
               encoding="utf-8",
           )
           PY
@@ -2639,6 +2717,10 @@ jobs:
         working-directory: ${{ env.PRIVATE_SOURCE_PATH }}
         env:
           FANQIE_UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_STRIP: "symbols"
         # cargo / Xcode 的全部输出只写 runner 本地临时文件；公开日志只有通过/失败。
         run: >-
           node "${GITHUB_WORKSPACE}/release-wrapper/scripts/silent-run.mjs"
@@ -2838,14 +2920,25 @@ jobs:
         shell: bash
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
         run: |
+          if [[ -f "scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node scripts/stage_frontend.js "${args[@]}"
+          fi
           python - <<'PY'
           import json
           import os
           from pathlib import Path
 
+          cfg = {"version": os.environ["APP_VERSION"]}
+          if Path("web/dist/index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
           Path("src-tauri/tauri.ios.release.conf.json").write_text(
-              json.dumps({"version": os.environ["APP_VERSION"]}, ensure_ascii=False),
+              json.dumps(cfg, ensure_ascii=False),
               encoding="utf-8",
           )
           PY
@@ -2984,6 +3077,7 @@ jobs:
             arguments+=(--highlights-file release-highlights.md)
           fi
           python scripts/finalize-release.py "${arguments[@]}"
+          python scripts/report-release-sizes.py --repo "${GH_REPO}" --tag "${TAG_NAME}" --update-release || true
 
       - name: Release summary
         env:
@@ -3080,6 +3174,7 @@ jobs:
             arguments+=(--highlights-file release-highlights.md)
           fi
           python scripts/finalize-unsigned-release.py "${arguments[@]}"
+          python scripts/report-release-sizes.py --repo "${GH_REPO}" --tag "${TAG_NAME}" --update-release || true
 
       - name: Verify published device guide and unsigned updater channel
         shell: bash
@@ -3378,22 +3473,44 @@ jobs:
           # 完全没有 bundle 签名封印的 .app 带着 com.apple.quarantine 打开时，
           # Gatekeeper 会直接报“已损坏，无法打开”，且不提供“仍要打开”入口。
           identity = "-"
-          path = Path(os.environ["PRIVATE_SOURCE_PATH"]) / "src-tauri" / "tauri.release.conf.json"
-          path.write_text(
-              json.dumps({
-                  "version": os.environ["APP_VERSION"],
-                  "bundle": {
-                      "createUpdaterArtifacts": False,
-                      "macOS": {"signingIdentity": identity},
-                  },
-              }, ensure_ascii=False),
+          source_root = Path(os.environ["PRIVATE_SOURCE_PATH"])
+          cfg = {
+              "version": os.environ["APP_VERSION"],
+              "bundle": {
+                  "createUpdaterArtifacts": False,
+                  "macOS": {"signingIdentity": identity},
+              },
+          }
+          if (source_root / "web" / "dist" / "index.html").is_file():
+              cfg["build"] = {"frontendDist": "../web/dist"}
+          (source_root / "src-tauri" / "tauri.release.conf.json").write_text(
+              json.dumps(cfg, ensure_ascii=False),
               encoding="utf-8",
           )
+
+      - name: Stage slim frontend assets
+        shell: bash
+        env:
+          SOURCE_PATH: ${{ env.PRIVATE_SOURCE_PATH }}
+          SLIM_NO_VVC: ${{ inputs.slim_no_vvc }}
+        run: |
+          set -euo pipefail
+          if [[ -f "${SOURCE_PATH}/scripts/stage_frontend.js" ]]; then
+            args=(--out web/dist)
+            if [[ "${SLIM_NO_VVC}" == "true" ]]; then
+              args+=(--drop-vvc)
+            fi
+            node "${SOURCE_PATH}/scripts/stage_frontend.js" "${args[@]}"
+          fi
 
       - name: Build unsigned macOS bundles
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "s"
+          CARGO_PROFILE_RELEASE_LTO: "fat"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+          CARGO_PROFILE_RELEASE_STRIP: "symbols"
         with:
           projectPath: ${{ env.PRIVATE_SOURCE_PATH }}
           # 构建输出（编译错误、链接命令、打包日志）只写 runner 本地临时文件，公开日志
