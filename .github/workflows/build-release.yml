@@ -201,8 +201,6 @@ jobs:
         shell: python
         env:
           PLATFORMS: ${{ inputs.platforms }}
-          PUBLISH_UNSIGNED_PRERELEASE: ${{ inputs.publish_unsigned_prerelease }}
-          PUBLISH_UNSIGNED_RELEASE: ${{ inputs.publish_unsigned_release }}
         run: |
           import json
           import os
@@ -286,20 +284,15 @@ jobs:
                   "; 可选值: " + ", ".join(sorted(known))
               )
 
-          is_unsigned_release = (
-              os.environ.get("PUBLISH_UNSIGNED_PRERELEASE", "").strip().lower() == "true"
-              or os.environ.get("PUBLISH_UNSIGNED_RELEASE", "").strip().lower() == "true"
-          )
           selected_candidates = [
               entry for name, entry in candidates if normalize(name) in requested
           ]
-          # 未签名发布中 macos-arm64 默认改走 ubuntu-24.04 交叉编译（已验证可用），
-          # 避免与 ios / macos-x64 抢占稀缺的 macOS ARM64 runner。
-          desktop = [
-              entry
-              for entry in selected_candidates
-              if not (is_unsigned_release and entry["platform"] == "macos-arm64")
-          ]
+          # 所有选中的平台都先进入 desktop 并行矩阵；macos-arm64 原生构建通常只需
+          # 7~10 分钟。只有抢不到 macOS runner 或原生失败时，才由 desktop-fallback
+          # 在 ubuntu-24.04 上交叉编译补齐（未签名发布同样适用）。
+          # 不要把 macos-arm64 直接移出原生矩阵：desktop-fallback 要等整个 desktop
+          # 矩阵结束才开始，那样每次发版都会白白多等约 8 分钟。
+          desktop = selected_candidates
           fallback = [
               {
                   "os": entry["fallback_os"],

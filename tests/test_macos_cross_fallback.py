@@ -1,7 +1,12 @@
 import importlib.util
+import json
+import os
 import plistlib
 import struct
+import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -40,6 +45,44 @@ class MacosCrossWorkflowTest(unittest.TestCase):
         self.assertEqual(WORKFLOW.count('"fallback_os": "ubuntu-24.04",\n                  "fallback_bundles": "app,dmg"'), 2)
         self.assertNotIn('"fallback_os": "macos-latest"', WORKFLOW)
         self.assertIn("timeout-minutes: ${{ startsWith(matrix.platform, 'macos-') && 45 || 90 }}", WORKFLOW)
+
+    def test_unsigned_release_keeps_native_macos_arm64_with_cross_fallback(self):
+        # Run the embedded "Select build platforms" script so unsigned releases
+        # keep macos-arm64 in the parallel native matrix while retaining the
+        # Linux cross-build fallback for when a macOS runner cannot be acquired.
+        step = WORKFLOW.split("      - name: Select build platforms", 1)[1].split(
+            "\n      - name: Generate release metadata", 1
+        )[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "github_output"
+            env = os.environ.copy()
+            env.update(
+                {
+                    "PLATFORMS": "windows-x64,windows-arm64,linux-x64,linux-arm64,macos-x64,macos-arm64,android,ios",
+                    "PUBLISH_UNSIGNED_PRERELEASE": "false",
+                    "PUBLISH_UNSIGNED_RELEASE": "true",
+                    "GITHUB_OUTPUT": str(output),
+                }
+            )
+            subprocess.run(
+                [sys.executable, "-c", script],
+                check=True,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            outputs = dict(
+                line.split("=", 1)
+                for line in output.read_text(encoding="utf-8").splitlines()
+                if "=" in line
+            )
+        desktop = json.loads(outputs["desktop_matrix"])["include"]
+        fallback = json.loads(outputs["desktop_fallback_matrix"])["include"]
+        self.assertIn(("macos-arm64", "macos-latest"), {(e["platform"], e["os"]) for e in desktop})
+        arm_fallbacks = [e for e in fallback if e["platform"] == "macos-arm64"]
+        self.assertEqual(len(arm_fallbacks), 1)
+        self.assertEqual(arm_fallbacks[0]["os"], "ubuntu-24.04")
 
     def test_cross_path_replaces_tauri_action_only_for_darwin_on_linux(self):
         self.assertIn("bash release-wrapper/scripts/setup-macos-cross.sh", WORKFLOW)
