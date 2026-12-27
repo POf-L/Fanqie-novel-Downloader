@@ -1070,6 +1070,26 @@ class WorkflowHardeningTest(unittest.TestCase):
         verify = workflow.split("\n  verify:\n", 1)[1].split("\n  release-bootstrap:\n", 1)[0]
         self.assertNotIn("contents: write", verify)
 
+    def test_verify_failure_cancels_the_whole_run(self):
+        # verify 失败后其它构建只往 Draft 上传、最终不会发布；立刻取消整轮运行，
+        # 避免桌面 / Android / iOS 及回退任务白跑并拖慢下一次修复。
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        job = workflow.split("\n  cancel-on-verify-failure:\n", 1)[1].split(
+            "\n  desktop:\n", 1
+        )[0]
+        header, steps = job.split("\n    steps:\n", 1)
+        self.assertIn("needs: [verify]", header)
+        self.assertIn("always() && needs.verify.result == 'failure'", header)
+        self.assertIn("permissions:\n      actions: write", header)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", steps)
+        self.assertIn("RUN_ID: ${{ github.run_id }}", steps)
+        self.assertIn(
+            'gh api --method POST "repos/${GH_REPO}/actions/runs/${RUN_ID}/cancel"',
+            steps,
+        )
+        verify = workflow.split("\n  verify:\n", 1)[1].split("\n  release-bootstrap:\n", 1)[0]
+        self.assertNotIn("actions: write", verify)
+
     def test_run_blocks_do_not_interpolate_expressions(self):
         for path in self.WORKFLOWS:
             lines = path.read_text(encoding="utf-8").splitlines()

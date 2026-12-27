@@ -1028,6 +1028,27 @@ jobs:
             --tag "${TAG_NAME}" \
             "${RUNNER_TEMP}/third-party-licenses/THIRD_PARTY_LICENSES.html"
 
+  cancel-on-verify-failure:
+    # verify 失败时立即取消整轮运行：桌面 / Android / iOS 及回退任务只往 Draft
+    # 上传，本来就不会发布；继续跑只会白占 runner，并拖慢下一次修复发版。
+    # 只给这个独立 job actions: write，verify 本身保持只读。
+    needs: [verify]
+    if: ${{ always() && needs.verify.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the rest of this workflow run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${GH_REPO}/actions/runs/${RUN_ID}/cancel" --silent
+
   desktop:
     # 不等 verify：构建只往 release-bootstrap 预建的 Draft 上传，Draft 不公开；
     # finalize / finalize-unsigned-release 都要求 needs.verify.result == 'success'
