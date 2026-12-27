@@ -1,0 +1,4 @@
+# Let actionlint 1.7.7 recognize GitHub-hosted runner labels it does not ship yet.
+self-hosted-runner:
+  labels:
+    - macos-15-intel
