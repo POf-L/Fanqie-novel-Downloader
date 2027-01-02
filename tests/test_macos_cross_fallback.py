@@ -2,6 +2,8 @@ import importlib.util
 import json
 import os
 import plistlib
+import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -112,7 +114,7 @@ class MacosCrossWorkflowTest(unittest.TestCase):
             WORKFLOW,
         )
 
-    def test_finalizer_if_truth_table_covers_desktop_cancel_and_fallback(self):
+    def test_fallback_and_finalizer_conditions(self):
         # Extract the folded `if: >-` expression directly with stdlib so CI
         # does not depend on PyYAML.
         def job_if(job_name):
@@ -122,9 +124,10 @@ class MacosCrossWorkflowTest(unittest.TestCase):
             block = section.split("    if: >-\n", 1)[1]
             return " ".join(line.strip() for line in block.splitlines() if line.strip())
 
-        def eval_if(expr, ctx):
+        def eval_if(expr, ctx, cancelled):
             py_expr = (
                 expr.replace("always()", "True")
+                .replace("!cancelled()", str(not cancelled))
                 .replace("&&", " and ")
                 .replace("||", " or ")
                 .replace(" true", " True")
@@ -136,7 +139,10 @@ class MacosCrossWorkflowTest(unittest.TestCase):
             def __getattr__(self, name):
                 return self[name]
 
-        def eval_job_if(job_name, desktop, fallback, unsigned_mode="false"):
+        def eval_job_if(
+            job_name, desktop="success", fallback="skipped", *,
+            ios_enabled="true", ready="true", backup="", verify="success", cancelled=False,
+        ):
             expr = (
                 job_if(job_name)
                 .replace("release-bootstrap", "release_bootstrap")
@@ -150,17 +156,25 @@ class MacosCrossWorkflowTest(unittest.TestCase):
                     publish_unsigned_release=True,
                 ),
                 "needs": Dot(
-                    prepare=Dot(result="success", outputs=Dot(unsigned_mode=unsigned_mode)),
-                    verify=Dot(result="success"),
+                    prepare=Dot(
+                        result="success",
+                        outputs=Dot(
+                            unsigned_mode=str(job_name == "finalize-unsigned-release").lower(),
+                            ios_enabled=ios_enabled,
+                        ),
+                    ),
+                    verify=Dot(result=verify),
                     release_bootstrap=Dot(result="success"),
                     desktop=Dot(result=desktop),
                     desktop_fallback=Dot(result=fallback),
                     android=Dot(result="success"),
-                    ios=Dot(result="success"),
-                    ios_fallback=Dot(result="success"),
+                    # No result field: scheduling failures must not require a
+                    # particular GitHub conclusion to reach the backup runner.
+                    ios=Dot(outputs=Dot(ready=ready)),
+                    ios_fallback=Dot(outputs=Dot(ready=backup)),
                 ),
             }
-            return eval_if(expr, ctx)
+            return eval_if(expr, ctx, cancelled)
 
         expected = {
             ("success", "success"): True,
@@ -177,15 +191,61 @@ class MacosCrossWorkflowTest(unittest.TestCase):
         }
         for (desktop, fallback), want in expected.items():
             self.assertEqual(
-                eval_job_if("finalize", desktop, fallback, unsigned_mode="false"),
+                eval_job_if("finalize", desktop, fallback),
                 want,
                 f"finalize desktop={desktop} fallback={fallback}",
             )
             self.assertEqual(
-                eval_job_if("finalize-unsigned-release", desktop, fallback, unsigned_mode="true"),
+                eval_job_if("finalize-unsigned-release", desktop, fallback),
                 want,
                 f"finalize-unsigned-release desktop={desktop} fallback={fallback}",
             )
+
+        for inputs, run_backup, publish in (
+            ({}, False, True),
+            ({"ready": ""}, True, False),
+            ({"ready": "", "backup": "true"}, True, True),
+            ({"ready": "", "ios_enabled": "false"}, False, True),
+            ({"ready": "", "ios_enabled": ""}, False, False),
+            ({"ready": "", "verify": "failure"}, False, False),
+            ({"verify": "failure"}, False, False),
+            ({"ready": "", "cancelled": True}, False, False),
+            ({"cancelled": True}, False, False),
+        ):
+            with self.subTest(**inputs):
+                self.assertEqual(eval_job_if("ios-fallback", **inputs), run_backup)
+                for job in ("finalize", "finalize-unsigned-release"):
+                    self.assertEqual(eval_job_if(job, **inputs), publish, job)
+
+    def test_ios_ready_requires_collection_and_any_requested_upload(self):
+        for job in ("ios", "ios-fallback"):
+            section = WORKFLOW.split(f"\n  {job}:\n", 1)[1]
+            section = re.split(r"\n  [a-z][a-z0-9-]*:\n", section, maxsplit=1)[0]
+            self.assertIn("ready: ${{ steps.ios_done.outputs.ready }}", section)
+            collect = section.index("- name: Collect iOS IPA")
+            upload = section.index('release-assets.py" upload')
+            self.assertLess(collect, upload)
+            self.assertLess(upload, section.index("id: ios_done"))
+            self.assertIn('id: ios_done\n        run: echo "ready=true" >> "${GITHUB_OUTPUT}"', section)
+
+    @unittest.skipUnless(shutil.which("shasum") and shutil.which("bash"), "requires bash and shasum")
+    def test_ios_checksum_uses_published_filename(self):
+        steps = WORKFLOW.split("      - name: Collect iOS IPA\n")[1:]
+        self.assertEqual(len(steps), 2)
+        for step in steps:
+            script = step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0]
+            with tempfile.TemporaryDirectory() as tmp:
+                src = Path(tmp) / "src-tauri/gen/apple/Fanqie Novel Downloader.ipa"
+                src.parent.mkdir(parents=True)
+                src.write_bytes(b"sample")
+                subprocess.run(
+                    ["bash", "-eo", "pipefail", "-c", textwrap.dedent(script)],
+                    cwd=tmp, check=True, env={**os.environ, "RELEASE_VERSION": "1.2.3"},
+                )
+                out = Path(tmp) / "dist/ios"
+                ipa = out / "FanqieNovelDownloader-1.2.3-Fanqie.Novel.Downloader.ipa"
+                self.assertEqual(ipa.read_bytes(), src.read_bytes())
+                subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS-ios.txt"], cwd=out, check=True)
 
     def test_signed_macos_release_never_uses_cross_build(self):
         self.assertIn("Refuse signed macOS builds on Linux", WORKFLOW)

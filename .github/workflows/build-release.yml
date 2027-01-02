@@ -2578,7 +2578,7 @@ jobs:
     runs-on: macos-15
     continue-on-error: true
     outputs:
-      collected: ${{ steps.ios_ipa.outputs.collected }}
+      ready: ${{ steps.ios_done.outputs.ready }}
     steps:
       - name: Quiet cargo output in public logs
         # 公开日志不打印 Compiling/Downloaded 依赖清单。这里故意不设 RUSTFLAGS：
@@ -2765,7 +2765,6 @@ jobs:
           --config src-tauri/tauri.ios.release.conf.json
 
       - name: Collect iOS IPA
-        id: ios_ipa
         working-directory: ${{ env.PRIVATE_SOURCE_PATH }}
         shell: bash
         env:
@@ -2773,11 +2772,12 @@ jobs:
         run: |
           mkdir -p dist/ios
           while IFS= read -r file; do
-            cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-$(basename "$file")"
+            # GitHub 把空格改成点；重试覆盖同名附件和校验清单都要用最终文件名。
+            filename="${file##*/}"
+            cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-${filename// /.}"
           done < <(find src-tauri/gen/apple -type f -name '*.ipa' | sort)
           test -n "$(find dist/ios -type f -name '*.ipa' -print -quit)"
-          shasum -a 256 dist/ios/*.ipa > dist/ios/SHA256SUMS-ios.txt
-          echo "collected=true" >> "${GITHUB_OUTPUT}"
+          (cd dist/ios && shasum -a 256 *.ipa > SHA256SUMS-ios.txt)
 
       - name: Upload iOS release assets
         if: inputs.publish_release == true || inputs.publish_unsigned_prerelease == true || inputs.publish_unsigned_release == true
@@ -2796,6 +2796,10 @@ jobs:
             --tag "${TAG_NAME}" \
             dist/ios/*
 
+      - name: Mark iOS build ready
+        id: ios_done
+        run: echo "ready=true" >> "${GITHUB_OUTPUT}"
+
       - name: Remove private build outputs before cache save
         if: always()
         shell: bash
@@ -2813,20 +2817,22 @@ jobs:
           fi
 
   ios-fallback:
-    # macos-15 (ARM64) 在排队高峰经常 15m 超时被 cancelled；
-    # 回退到 macos-15-intel（仍保留 Xcode 16.x，且排队明显更短）。
+    # 主任务没分配到 runner 时没有任何步骤输出。不枚举其 result；只在收集和
+    # 所需的上传均成功后跳过备用机器。整次运行取消或验证失败时不补跑。
     name: iOS fallback (macos-15-intel)
-    needs: [prepare, release-bootstrap, ios]
+    needs: [prepare, verify, release-bootstrap, ios]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.prepare.result == 'success' &&
+      needs.verify.result == 'success' &&
       needs.release-bootstrap.result == 'success' &&
       needs.prepare.outputs.ios_enabled == 'true' &&
-      (needs.ios.result == 'failure' || needs.ios.result == 'cancelled' || (needs.ios.result == 'success' && needs.ios.outputs.collected != 'true'))
+      needs.ios.outputs.ready != 'true'
     permissions:
       contents: write
     runs-on: macos-15-intel
-    continue-on-error: true
+    outputs:
+      ready: ${{ steps.ios_done.outputs.ready }}
     steps:
       - name: Quiet cargo output in public logs
         shell: bash
@@ -3004,10 +3010,12 @@ jobs:
         run: |
           mkdir -p dist/ios
           while IFS= read -r file; do
-            cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-$(basename "$file")"
+            # GitHub 把空格改成点；重试覆盖同名附件和校验清单都要用最终文件名。
+            filename="${file##*/}"
+            cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-${filename// /.}"
           done < <(find src-tauri/gen/apple -type f -name '*.ipa' | sort)
           test -n "$(find dist/ios -type f -name '*.ipa' -print -quit)"
-          shasum -a 256 dist/ios/*.ipa > dist/ios/SHA256SUMS-ios.txt
+          (cd dist/ios && shasum -a 256 *.ipa > SHA256SUMS-ios.txt)
 
       - name: Upload iOS release assets
         if: inputs.publish_release == true || inputs.publish_unsigned_prerelease == true || inputs.publish_unsigned_release == true
@@ -3026,6 +3034,10 @@ jobs:
             --tag "${TAG_NAME}" \
             dist/ios/*
 
+      - name: Mark iOS build ready
+        id: ios_done
+        run: echo "ready=true" >> "${GITHUB_OUTPUT}"
+
       - name: Remove private build outputs before cache save
         if: always()
         shell: bash
@@ -3043,7 +3055,7 @@ jobs:
   finalize:
     needs: [prepare, verify, release-bootstrap, desktop, desktop-fallback, android, ios, ios-fallback]
     if: >-
-      always() &&
+      !cancelled() &&
       inputs.publish_release == true &&
       needs.prepare.outputs.unsigned_mode != 'true' &&
       needs.prepare.result == 'success' &&
@@ -3051,8 +3063,7 @@ jobs:
       needs.release-bootstrap.result == 'success' &&
       (needs.desktop-fallback.result == 'success' || ((needs.desktop.result == 'success' || needs.desktop.result == 'skipped') && needs.desktop-fallback.result == 'skipped')) &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
-      (needs.ios.result == 'success' || needs.ios.result == 'skipped' || needs.ios.result == 'failure' || needs.ios.result == 'cancelled') &&
-      (needs.ios-fallback.result == 'success' || needs.ios-fallback.result == 'skipped' || needs.ios-fallback.result == 'failure' || needs.ios-fallback.result == 'cancelled')
+      (needs.prepare.outputs.ios_enabled == 'false' || needs.ios.outputs.ready == 'true' || needs.ios-fallback.outputs.ready == 'true')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -3124,15 +3135,14 @@ jobs:
   finalize-unsigned-release:
     needs: [prepare, verify, release-bootstrap, desktop, desktop-fallback, android, ios, ios-fallback]
     if: >-
-      always() &&
+      !cancelled() &&
       (inputs.publish_unsigned_prerelease == true || inputs.publish_unsigned_release == true) &&
       needs.prepare.result == 'success' &&
       needs.verify.result == 'success' &&
       needs.release-bootstrap.result == 'success' &&
       (needs.desktop-fallback.result == 'success' || ((needs.desktop.result == 'success' || needs.desktop.result == 'skipped') && needs.desktop-fallback.result == 'skipped')) &&
       (needs.android.result == 'success' || needs.android.result == 'skipped') &&
-      (needs.ios.result == 'success' || needs.ios.result == 'skipped' || needs.ios.result == 'failure' || needs.ios.result == 'cancelled') &&
-      (needs.ios-fallback.result == 'success' || needs.ios-fallback.result == 'skipped' || needs.ios-fallback.result == 'failure' || needs.ios-fallback.result == 'cancelled')
+      (needs.prepare.outputs.ios_enabled == 'false' || needs.ios.outputs.ready == 'true' || needs.ios-fallback.outputs.ready == 'true')
     permissions:
       contents: write
     runs-on: ubuntu-22.04
