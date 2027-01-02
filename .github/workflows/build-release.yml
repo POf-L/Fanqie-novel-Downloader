@@ -2777,7 +2777,7 @@ jobs:
             cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-${filename// /.}"
           done < <(find src-tauri/gen/apple -type f -name '*.ipa' | sort)
           test -n "$(find dist/ios -type f -name '*.ipa' -print -quit)"
-          (cd dist/ios && shasum -a 256 *.ipa > SHA256SUMS-ios.txt)
+          (cd dist/ios && shasum -a 256 -- *.ipa > SHA256SUMS-ios.txt)
 
       - name: Upload iOS release assets
         if: inputs.publish_release == true || inputs.publish_unsigned_prerelease == true || inputs.publish_unsigned_release == true
@@ -3015,7 +3015,7 @@ jobs:
             cp "$file" "dist/ios/FanqieNovelDownloader-${RELEASE_VERSION}-${filename// /.}"
           done < <(find src-tauri/gen/apple -type f -name '*.ipa' | sort)
           test -n "$(find dist/ios -type f -name '*.ipa' -print -quit)"
-          (cd dist/ios && shasum -a 256 *.ipa > SHA256SUMS-ios.txt)
+          (cd dist/ios && shasum -a 256 -- *.ipa > SHA256SUMS-ios.txt)
 
       - name: Upload iOS release assets
         if: inputs.publish_release == true || inputs.publish_unsigned_prerelease == true || inputs.publish_unsigned_release == true
